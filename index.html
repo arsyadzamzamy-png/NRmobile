@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Neon Rush – Arcade Racer</title>
+  <!-- Font futuristik (butuh internet; ada font cadangan jika offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-state="menu">
+
+  <!-- Dunia game -->
+  <canvas id="game"></canvas>
+
+  <!-- HUD saat balapan -->
+  <header id="hud">
+    <div class="panel stat-left">
+      <div><span class="label">Score</span><span id="score" class="value">0</span></div>
+      <div><span class="label">Best</span><span id="highScore" class="value small">0</span></div>
+    </div>
+    <div class="panel stat-center">
+      <span class="label">Time</span>
+      <span id="time" class="value big">45.0</span>
+    </div>
+    <div class="panel stat-right">
+      <!-- Speedometer melingkar (busur 270°) -->
+      <div class="gauge" id="gauge">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="g-track" cx="60" cy="60" r="50"/>
+          <circle class="g-fill" id="gaugeFill" cx="60" cy="60" r="50"/>
+        </svg>
+        <div class="g-read"><span id="speed">0</span><small>KM/H</small></div>
+      </div>
+      <span class="label">Nitro</span>
+      <div class="bar" id="nitroBar"><div id="nitroFill"></div></div>
+    </div>
+  </header>
+
+  <!-- Tombol pause (hanya tampil saat balapan) -->
+  <button id="pauseBtn" class="pause-btn" type="button" aria-label="Pause">❚❚</button>
+
+  <!-- Pesan melayang (near miss, checkpoint, crash) -->
+  <div id="toast"></div>
+
+  <!-- Layar awal -->
+  <section id="start" class="overlay">
+    <div class="card panel">
+      <h1>NEON<span>RUSH</span></h1>
+      <p class="tagline">Weave through traffic. Chain near-misses. Beat the clock.</p>
+      <ul class="controls">
+        <li><kbd>↑</kbd> / <kbd>W</kbd> Accelerate</li>
+        <li><kbd>↓</kbd> / <kbd>S</kbd> Brake</li>
+        <li><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> Steer</li>
+        <li><kbd>Space</kbd> Nitro Boost</li>
+        <li><kbd>Esc</kbd> / <kbd>P</kbd> Pause</li>
+        <li><kbd>M</kbd> Mute sound</li>
+      </ul>
+      <p class="hint">Near-miss traffic at speed for bonus points and nitro. Checkpoints add time.</p>
+      <div class="identity">
+        <div><label class="label" for="nameInput">Driver Name</label>
+          <input id="nameInput" class="field" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Racer"></div>
+        <div><label class="label" for="roomInput">Room</label>
+          <input id="roomInput" class="field" maxlength="20" autocomplete="off" spellcheck="false" placeholder="lobby"></div>
+      </div>
+      <div class="hs"><span class="label">High Score</span><span id="menuBest" class="value">0</span></div>
+      <div class="actions">
+        <button id="startBtn" class="btn">START RACE</button>
+        <button id="garageBtn" class="btn-home" type="button">🔧 GARAGE</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Layar game over -->
+  <section id="gameover" class="overlay">
+    <div class="card panel">
+      <h2>TIME'S UP</h2>
+      <p id="newBest" class="new-best">NEW HIGH SCORE!</p>
+      <div class="results">
+        <div><span class="label">Score</span><span id="goScore" class="value">0</span></div>
+        <div><span class="label">Best</span><span id="goBest" class="value">0</span></div>
+        <div><span class="label">Distance</span><span id="goDist" class="value">0 km</span></div>
+        <div><span class="label">Top Speed</span><span id="goTop" class="value">0</span></div>
+        <div><span class="label">Near Misses</span><span id="goNear" class="value">0</span></div>
+      </div>
+      <div class="actions">
+        <button id="restartBtn" class="btn" type="button">RESTART</button>
+        <button id="home-btn" class="btn-home" type="button">⌂ MAIN MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Layar pause -->
+  <section id="pause" class="overlay">
+    <div class="card panel">
+      <h2>PAUSED</h2>
+      <p class="hint">The clock is stopped. Take a breath.</p>
+      <div class="actions">
+        <button id="resumeBtn" class="btn" type="button">RESUME</button>
+        <button id="pause-home-btn" class="btn-home" type="button">⌂ MAIN MENU</button>
+      </div>
+      <p class="hint"><kbd>Esc</kbd> / <kbd>P</kbd> Pause / Resume</p>
+    </div>
+  </section>
+
+  <!-- Kontrol sentuh HP -->
+  <div id="touch">
+    <div class="group steering-group">
+      <button data-act="left" aria-label="Steer left">◀</button>
+      <button data-act="right" aria-label="Steer right">▶</button>
+    </div>
+    <div class="group pedal-group">
+      <button data-act="brake" class="brake-btn" aria-label="Brake">BRAKE</button>
+      <button data-act="gas" class="gas-btn" aria-label="Accelerate">GAS</button>
+      <button data-act="nitro" class="nitro-btn" aria-label="Nitro">NITRO</button>
+    </div>
+  </div>
+
+  <!-- Garage: kustomisasi mobil (tampil/sembunyi dengan class .hidden) -->
+  <section id="garage-screen" class="hidden" aria-label="Garage">
+    <div class="garage-container">
+      <h2 class="garage-title">GARAGE</h2>
+      <div class="garage-grid">
+
+        <!-- Pratinjau mobil (CSS) – berubah langsung saat pilihan diganti -->
+        <div id="car-preview-box" class="preview-box" aria-hidden="true">
+          <div class="preview-road"></div>
+          <div id="preview-car" class="preview-car">
+            <div class="pc-glow"></div>
+            <div class="pc-tire l"></div><div class="pc-tire r"></div>
+            <div class="pc-cabin"><div class="pc-window"></div></div>
+            <div class="pc-spoiler"></div>
+            <div class="pc-body">
+              <div class="pc-light l"></div><div class="pc-light r"></div><div class="pc-plate"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="garage-controls">
+          <div class="g-group">
+            <span class="label">Body Paint</span>
+            <div class="swatches" id="carColorBtns">
+              <button type="button" class="color-btn" data-car-color="#ff0055" style="--c:#ff0055" aria-label="Neon Pink" title="Neon Pink"></button>
+              <button type="button" class="color-btn" data-car-color="#00f3ff" style="--c:#00f3ff" aria-label="Cyan" title="Cyan"></button>
+              <button type="button" class="color-btn" data-car-color="#7000ff" style="--c:#7000ff" aria-label="Electric Purple" title="Electric Purple"></button>
+              <button type="button" class="color-btn" data-car-color="#00ff66" style="--c:#00ff66" aria-label="Lime Green" title="Lime Green"></button>
+            </div>
+          </div>
+
+          <div class="g-group">
+            <span class="label">Neon Underglow</span>
+            <div class="swatches" id="neonColorBtns">
+              <button type="button" class="color-btn" data-neon-color="#ff0055" style="--c:#ff0055" aria-label="Pink glow" title="Pink"></button>
+              <button type="button" class="color-btn" data-neon-color="#00f3ff" style="--c:#00f3ff" aria-label="Cyan glow" title="Cyan"></button>
+              <button type="button" class="color-btn" data-neon-color="#ffff00" style="--c:#ffff00" aria-label="Yellow glow" title="Yellow"></button>
+              <button type="button" class="color-btn none" data-neon-color="none" aria-label="No underglow" title="None"></button>
+            </div>
+          </div>
+
+          <div class="g-group">
+            <label class="label" for="horn-select">Horn / Boost Sound</label>
+            <div class="horn-row">
+              <select id="horn-select" class="garage-select">
+                <option value="synth">Synth Wave Beep</option>
+                <option value="turbo">Turbo Blow-off</option>
+                <option value="laser">Laser Blast</option>
+              </select>
+              <button id="horn-test" class="horn-test" type="button" aria-label="Play sound">▶</button>
+            </div>
+            <p class="g-hint">In a race: press <kbd>H</kbd> for the horn. The same sound plays when Nitro kicks in.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="garage-actions">
+        <button id="saveRaceBtn" class="neon-btn" type="button">SAVE &amp; RACE</button>
+        <button id="garageBackBtn" class="neon-btn secondary" type="button">BACK TO HOME</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stiker: menu radial (buka dengan tombol 😎, atau tekan angka 1-6 saat balapan) -->
+  <div id="wheel" class="wheel">
+    <div id="wheelItems" class="wheel-items">
+      <button type="button" data-i="0" style="--i:0;--a:120deg" aria-label="Sticker fire">🔥</button>
+      <button type="button" data-i="1" style="--i:1;--a:144deg" aria-label="Sticker car">🏎️</button>
+      <button type="button" data-i="2" style="--i:2;--a:168deg" aria-label="Sticker boom">💥</button>
+      <button type="button" data-i="3" style="--i:3;--a:192deg" aria-label="Sticker GG" class="txt">GG</button>
+      <button type="button" data-i="4" style="--i:4;--a:216deg" aria-label="Sticker cool">😎</button>
+      <button type="button" data-i="5" style="--i:5;--a:240deg" aria-label="Sticker thumbs up">👍</button>
+    </div>
+    <button id="wheelToggle" class="wheel-toggle" type="button" aria-label="Stickers">😎</button>
+  </div>
+
+  <!-- Live chat -->
+  <button id="chatToggle" class="chat-toggle glass" type="button" aria-label="Open chat">💬<span id="chatBadge" class="badge" hidden>0</span></button>
+  <aside id="chat" class="chat glass">
+    <div class="chat-head">
+      <span>LIVE CHAT</span>
+      <span id="netStatus" class="net off">● OFFLINE</span>
+      <button id="chatClose" class="chat-close" type="button" aria-label="Hide chat">–</button>
+    </div>
+    <ul id="players" class="players"></ul>
+    <ul id="chatLog" class="chat-log"></ul>
+    <div class="chat-input-row">
+      <input id="chatInput" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Press Enter to chat…">
+      <button id="chatSend" type="button" aria-label="Send">➤</button>
+    </div>
+  </aside>
+
+  <!-- Socket.io client (CDN). Jika gagal dimuat, game tetap jalan sebagai single-player. -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
+  <script src="script.js"></script>
+</body>
+</html>
